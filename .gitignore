@@ -1,0 +1,21 @@
+# Jupyter
+.ipynb_checkpoints/
+notebooks/gridrider-validation.ipynb
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Environment variables
+.env
+.env.*
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Local configuration
+.claude/
+.virtual_documents/

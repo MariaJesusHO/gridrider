@@ -1,0 +1,87 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>GridRider · Policy replay</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fbf5e7;color:#202d34;font:16px system-ui}main{width:min(94%,850px);margin:3vh auto}header,nav,footer,.row{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}h1{font:bold 34px monospace;letter-spacing:-2px;margin:0}small,h3{font:bold 12px monospace;letter-spacing:1px;text-transform:uppercase}button,select{font:bold 14px monospace;border:1px solid #273136;border-radius:7px;background:#fffaf0;color:inherit;padding:11px;cursor:pointer}button:hover{background:#ffe5a7}#play{background:#204bbe;color:white;min-width:95px}section{display:grid;grid-template-columns:1fr 1fr;gap:2%;margin:16px 0}article{background:#fffdf5;border:1px solid #aba995;border-radius:14px;padding:4%;min-width:0}canvas{width:100%;image-rendering:pixelated}h2{font:bold clamp(16px,3vw,22px) monospace;margin:0}p{line-height:1.5}article p{font-size:13px;margin:4px 0 8px}output{font:bold clamp(12px,2vw,18px) monospace;display:block;border-top:1px dashed #bbb4a5;padding:12px 0 4px}b{font: bold 13px monospace;color:#146549}nav{justify-content:center}input{flex:1;min-width:70px;accent-color:#204bbe}aside{padding:14px 18px;background:#f2ead6;border-radius:10px;margin:16px 0;line-height:1.5}footer{font:13px monospace}#step{font:14px monospace} @media(max-width:570px){article p{min-height:44px;font-size:12px}nav{gap:5px}button,select{padding:9px}#slider{order:5;flex-basis:100%}output{min-height:45px}h1{font-size:28px}aside{font-size:14px}}
+</style>
+<main><header><h1>GridRider</h1><small>Q-learning · Policy replay</small><select id=city aria-label="Destination"><option>City A · East</option><option>City B · West</option></select></header>
+<p>Same city, same pickup. What changes when a courier knows both addresses?</p>
+<section><article><h2>Compact state</h2><p>Position + phase</p><canvas width=210 height=210 aria-label="Compact route"></canvas><output></output><b></b></article><article><h2>Full state</h2><p>Position + phase + both addresses</p><canvas width=210 height=210 aria-label="Full route"></canvas><output></output><b></b></article></section>
+<nav><button id=play>▶ Play</button><button id=back aria-label="Previous step">◀</button><button id=next aria-label="Next step">▶</button><input type=range id=slider min=0 value=0 aria-label="Replay step"><span id=step></span><select id=speed aria-label="Speed"><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option></select></nav>
+<aside id=note></aside><footer><span><span style="color:#2156c6">●</span> Start &nbsp; <span style="background:repeating-linear-gradient(125deg,#242637 0 4px,#ffc643 4px 8px);display:inline-block;width:18px;height:10px;border:1px solid"> </span> Obstacle &nbsp; ▣ Bakery &nbsp; ★ Delivery</span><span>GridRider · Seed 0</span></footer>
+<p style="font-size:13px">Recorded routes from two example layouts. Each ordinary move costs 1 point. Pickup earns 10 and delivery earns 20. The courier starts on the obstacle at (1, 1). The blue dot marks the start and the striped barrier marks the obstacle.</p></main>
+<script>
+const $=s=>document.getElementById(s), canv=document.querySelectorAll('canvas'), blue='#2156c6', ink='#252637',pal={k:ink,y:'#ffcd29',w:'#fff385',o:'#f88120',b:'#1874bc',c:'#6dc9ea',d:'#144376',r:'#db5238',a:'#fff6d6',h:'#965331',l:'#e6a55e',g:'#18724b',m:'#67ad57'};
+let routes,t=0,playing=false,last=0,clock=0;
+function reset(){let west=$('city').selectedIndex; routes=[[4,5,2,1,0,3,6,7,...(west?[6]:[6,3,0,1,2,5,8])],[4,7,west?6:8]]; $('slider').max=routes[0].length-1;t=0;playing=false;draw()}
+function panel(i){
+let ctx=canv[i].getContext('2d'),a=routes[i],n=a.length-1,u=Math.min(t,n),k=Math.floor(u),f=u-k,done=k==n,pick=i?1:7,loaded=k>=pick&&!done,goal=a[n],beat=Math.floor(clock/165)%4;
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
+function sprite(x,y,rows,z=1,flip=false){rows.forEach((line,j)=>[...line].forEach((v,h)=>{if(pal[v])rect(x+(flip?line.length-1-h:h)*z,y+j*z,z,z,pal[v])}))}
+let X=j=>50+63*(j%3),Y=j=>50+63*Math.floor(j/3);
+rect(0,0,210,210,'#fffdf5');ctx.font='10px monospace';ctx.fillStyle=ink;
+for(let j=0;j<3;j++){ctx.fillText(j,X(j)-3,12);ctx.fillText(j,4,Y(j*3)+4)}
+for(let j=0;j<9;j++){let x=X(j),y=Y(j);rect(x-32,y-32,64,64,'#758084');rect(x-31,y-31,62,62,j==goal?'#d1f5cd':j==7?'#fff0b8':j==4?'#e2e1dc':'#fcf5e6');for(let h=0;h<4;h++)rect(x-26+(17*h+j*9)%50,y-27+(h*11+j*8)%50,2,1,'#ddd6bd')}
+// Pickup bakery, 26 x 24 pixels, above the westbound lane.
+ctx.save();ctx.translate(84,147)
+const wood='#603a31',gold='#ffbb43',cream='#fff1bd'
+rect(1,6,24,18,wood);rect(2,8,22,14,'#e9aa63')
+rect(3,10,12,9,wood);rect(4,11,10,7,'#416173')
+rect(4,11,10,1,'#86aba9')
+for(let j=0;j<2;j++){
+ let q=4+j*5
+ rect(q,15,5,3,'#be6226');rect(q+1,14,3,3,gold);rect(q,16,5,1,gold);rect(q+1,14,1,1,cream);rect(q+3,15,1,1,cream)
+}
+rect(2,18,14,2,wood);rect(2,18,14,1,gold)
+rect(16,10,7,13,wood);rect(17,11,5,11,'#aa5835');rect(18,12,3,5,'#84bbb8')
+rect(18,12,1,3,'#dcf4e8');rect(17,18,1,1,cream)
+rect(3,0,20,2,wood);rect(2,1,22,3,wood);rect(1,3,24,3,wood);rect(0,5,26,4,wood)
+for(let j=0;j<6;j++){
+ let x=1+j*4,c=j%2?cream:'#e14932'
+ rect(x,5,4,3,c);rect(x,8,3,1,j%2?'#d8ad70':'#a73227')
+ rect(2+Math.floor(j*22/6),3,Math.floor((j+1)*22/6)-Math.floor(j*22/6),2,c)
+ rect(3+Math.floor(j*20/6),1,Math.floor((j+1)*20/6)-Math.floor(j*20/6),2,c)
+}
+rect(3,1,20,1,'#ffb277')
+sprite(0,17,['..m..','mgg.m','gggmg','.ggg.','.hhh.','.hrh.','.hhh.'])
+ctx.restore()
+sprite(X(goal)-11,165,['.....g.....','....ggg....','....ggg....','ggggggggggg','.ggggggggg.','..ggggggg..','..ggggggg..','..ggg.ggg..','.gg.....gg.'],2)
+// Barricade in the shared start square, clear of the vertical route.
+ctx.save();ctx.translate(86,121)
+for(let x of [4,16]){
+ rect(x,1,3,16,ink);rect(x+1,1,1,15,'#838686');rect(x-2,16,7,2,ink)
+ rect(x-1,0,5,4,ink);rect(x,0,3,3,'#ff8a1f');rect(x+1,0,1,2,'#ffde64')
+}
+rect(0,4,23,9,ink)
+for(let y=0;y<7;y++)for(let x=0;x<21;x++)rect(x+1,5+y,1,1,(x+y)%8<4?'#ffc643':ink)
+ctx.restore()
+function dot(x,y,r){ctx.fillStyle=blue;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
+dot(113,113,4)
+let px=X(a[k]),py=Y(a[k]),dir=a[Math.max(1,k)]-a[Math.max(0,k-1)];
+for(let h=1;h<=Math.min(n,k+1);h++){
+let v=h>k?Math.round(f*8)/8:1;if(!v)break;
+let from=a[h-1],to=a[h],x=X(from),y=Y(from),dx=X(to)-x,dy=Y(to)-y;
+dir=to-from;px=x+dx*v;py=y+dy*v;
+ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(dy,dx));let shift=h>=8?5:0;
+ctx.fillStyle=blue;ctx.fillRect(0,shift-1,Math.max(0,63*v-(to==goal?12:0)),2);
+if(v>.58){ctx.beginPath();ctx.moveTo(36,shift);ctx.lineTo(28,shift-4);ctx.lineTo(28,shift+4);ctx.fill()}ctx.restore();
+if(to!==goal&&v===1)dot(px,py,3)
+}
+let walking=f>0&&!done,flip=dir==-1,dy=walking?beat%2:done&&beat==1?2:0;
+let x=px-18,y=py-24-dy;
+if(done)y=py-30-dy; if(k===pick&&f===0)x+=15;
+ctx.save();ctx.translate(Math.round(x),Math.round(y));if(flip){ctx.translate(36,0);ctx.scale(-1,1)}
+sprite(0,0,['........kkkkk.....','.......kwwyyyk....','......kwyyyyyyk...','......kyyyyykyk...','......kyyyyykykkk.','......kyyyyyyyoook','.......kyyyyyykkk.','..kkkkkyyyyyyyk...','..kyyyyyyyyyyyk...','..kyyyyyyyyyyyk...','...kyyyyyyyyyk....','....kkYYYYYkk.....'.replaceAll('Y','y'),'......kkkkk.......'],2)
+sprite(0,done?[12,9,11,14][beat]:13,['kk..','kykk','kyyy','.kyy','..kk'],2)
+sprite(6,14,['..kk..','.kcckk','kbbbbk','kdbcbk','kddddk','.kkkk.'],2)
+if(loaded)sprite(1,6,['khhhhhk','kllallk','kllallk','khhhhhk'],2)
+rect(11-(walking?beat%2*3:0),26,6,2,pal.o);rect(19+(walking?beat%2*2:0),26,6,2,pal.o);ctx.restore()
+if(!i&&k<7||i&&k<1)sprite(129,186,['hhhhhhh','hllallh','hllallh','hlllllh','hhhhhhh'],2)
+let score=-k+(k>=pick?11:0)+(done?21:0),card=canv[i].parentElement;
+card.querySelector('output').textContent=k+(k===1?' step':' steps')+' · Return '+(score>0?'+':'')+score;
+card.querySelector('b').textContent=done?'✓ Delivered':loaded?'Carrying parcel':'Seeking pickup'
+}
+function draw(){panel(0);panel(1);let n=routes[0].length-1;$('slider').value=Math.floor(t);$('step').textContent=Math.floor(t)+' / '+n;$('play').textContent=playing?'Ⅱ Pause':t>=n?'↻ Replay':'▶ Play';$('note').textContent=t>=n?'Try the other city. At pickup, Compact always goes left. Full can choose left or right because it observes the destination.':t>=7?'Compact sees (2, 1, delivery) in both cities. Which direction should it take?':t>=2?'Full has delivered. Compact is still looking for the pickup. Watch what happens at step 7.':'Watch the first move. Full heads straight to the bakery. Compact starts by moving right.'}
+function go(){if(t>=routes[0].length-1)t=0;playing=!playing;draw()}
+function seek(v){playing=false;t=Math.min(routes[0].length-1,Math.max(0,v));draw()}
+$('city').onchange=reset;$('play').onclick=go;$('slider').oninput=e=>seek(+e.target.value);$('next').onclick=()=>seek(Math.floor(t)+1);$('back').onclick=()=>seek(Math.ceil(t)-1);
+reset();function tick(now){let dt=Math.min(80,now-last);last=now;if(playing){clock+=dt;t+=dt/850*Number($('speed').value);if(t>=routes[0].length-1){t=routes[0].length-1;playing=false}draw()}requestAnimationFrame(tick)}requestAnimationFrame(tick)
+</script></html>
