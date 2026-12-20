@@ -8,7 +8,9 @@ That is *state aliasing*. GridRider explores what it costs in a 3 × 3 delivery 
 
 ## Watch the two policies
 
-[Open the replay file](demo/GridRider.html) · [Read the experiment notebook](notebooks/gridrider.ipynb)
+![GridRider — Compact vs. full state delivery policies](demo/gridrider-replay.gif)
+
+[Interactive replay](demo/GridRider.html) · [Research article (PDF)](docs/article-RL.pdf) · [Experiment notebook](notebooks/gridrider.ipynb)
 
 Download the HTML file and open it in a browser. Press **Play**, then pause at step 7. Switch cities and replay the pickup. Watch which way the compact agent turns when it leaves the bakery.
 
